@@ -1,0 +1,10 @@
+{
+  "name": "cognifyai-projects",
+  "private": true,
+  "scripts": {
+    "start": "node team-server.cjs"
+  },
+  "engines": {
+    "node": ">=22.19"
+  }
+}
