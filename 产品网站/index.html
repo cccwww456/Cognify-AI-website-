@@ -6,6 +6,8 @@
   <title>CognifyAI — AI 协作学习平台</title>
   <!--account-session-->
   <script>
+  const staticPersonalSite=location.hostname==='cccwww456.github.io';
+  if(staticPersonalSite)document.documentElement.classList.add('static-personal-site');
   const siteAccount=document.querySelector('meta[name="cognify-account"]');
   const workspacePrefix=siteAccount?'account/'+siteAccount.content+'/':'';
   (() => {
@@ -18336,6 +18338,7 @@ window.createTeamEditor = ({el, button, form, label, action, sync, notice, getPr
 <style>
 .entry-actions{display:flex;align-items:center;justify-content:center;gap:.65rem;position:relative;z-index:2;margin:.75rem 0 1rem;flex-wrap:wrap}
 .entry-actions button,.entry-dialog button{font:inherit;cursor:pointer;color:#dcead7;background:#284236;border:1px solid #59745d;border-radius:12px;padding:.63rem 1rem}
+.static-personal-site #entryAccount,.static-personal-site #entryLogin{display:none}
 .entry-actions .entry-primary,.entry-dialog .entry-primary{background:#c7e4a8;color:#1b3326;border-color:#c7e4a8;font-weight:650}
 .entry-actions .entry-link,.entry-dialog .entry-link{background:transparent;border-color:transparent;color:#ccddc5;text-decoration:underline;text-underline-offset:4px}
 .entry-dialog{box-sizing:border-box;width:min(410px,calc(100% - 32px));padding:28px;color:#e4efdf;background:#203429;border:1px solid #56715b;border-radius:20px;box-shadow:0 20px 70px #07160e70;font:inherit}
@@ -18360,6 +18363,17 @@ window.createTeamEditor = ({el, button, form, label, action, sync, notice, getPr
 <script>
 (()=>{
   const get=id=>document.getElementById(id);
+  if(staticPersonalSite){
+    get('entryAccount').remove();
+    get('entryLogin').remove();
+    get('entryDialog').remove();
+    const enter=get('entryDemo');
+    enter.textContent='进入个人工作台';
+    enter.classList.add('entry-primary');
+    enter.onclick=()=>enterApp(undefined,{draft:preInput.value});
+    enter.disabled=false;
+    return;
+  }
   const dialog=get('entryDialog'),form=get('entryForm'),options=get('entryOptions');
   let action='register',pending=false;
   async function accountRequest(kind,data){
@@ -18380,10 +18394,6 @@ window.createTeamEditor = ({el, button, form, label, action, sync, notice, getPr
     (choose?get('entryConnect'):form.elements.name).focus();
   }
   async function openAuth(kind){
-    if(location.hostname==='cccwww456.github.io'){
-      location.assign('https://www.modelscope.cn/studios/cjw200040520/CognifyAI');
-      return;
-    }
     show(kind);
     get('entrySubmit').disabled=true;
     try{
@@ -18394,10 +18404,6 @@ window.createTeamEditor = ({el, button, form, label, action, sync, notice, getPr
     }catch{
       get('entryError').textContent='此入口暂未连接账号服务。你可以关闭窗口直接体验，本机注册请打开桌面的 CognifyAI 工作台。';
     }
-  }
-  if(location.hostname==='cccwww456.github.io'){
-    get('entryAccount').textContent='在线账号与团队协作 ↗';
-    get('entryLogin').hidden=true;
   }
   if(location.hostname==='cjw200040520-cognifyai.ms.show'){
     const join=document.createElement('button');
