@@ -4672,9 +4672,9 @@ document.addEventListener('DOMContentLoaded',()=>{
   <p class="pre-desc">学会与 AI 伙伴共事，而非仅仅使用工具</p>
   <p class="pre-tagline" id="preTagline"></p>
   <div class="entry-actions" aria-label="开始使用">
-    <button id="entryAccount" class="entry-primary" type="button">注册账号</button>
-    <button id="entryDemo" type="button">直接体验</button>
-    <button id="entryLogin" class="entry-link" type="button">登录</button>
+    <button id="entryAccount" disabled class="entry-primary" type="button">注册账号</button>
+    <button id="entryDemo" disabled type="button">直接体验</button>
+    <button id="entryLogin" disabled class="entry-link" type="button">登录</button>
   </div>
 
   <div class="pre-input-wrap">
@@ -16951,7 +16951,7 @@ window.createTeamEditor = ({el, button, form, label, action, sync, notice, getPr
   async function request(suffix,body,auth=session){
     const result=await fetch('/team-api/projects'+suffix,{
       method:body===undefined?'GET':'POST',cache:'no-store',redirect:'error',keepalive:body?.type==='releaseChat',
-      headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(auth?.token?{Authorization:'Bearer '+auth.token}:{})},
+      headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(auth?.token?{'X-Cognify-Project-Token':auth.token}:{})},
       ...(body===undefined?{}:{body:JSON.stringify(body)})
     });
     let data;try{data=await result.json();}catch{throw Error('当前地址未启动共享服务。请用团队服务地址打开网页，或先使用本机项目。');}
@@ -18436,6 +18436,7 @@ window.createTeamEditor = ({el, button, form, label, action, sync, notice, getPr
     catch(e){showToast(e.message);accountButton.disabled=false}
   };
   settings.append(accountButton);
+  for(const id of ['entryDemo','entryAccount','entryLogin'])get(id).disabled=false;
   if(siteAccount){
     get('entryAccount').textContent='进入工作区';get('entryLogin').hidden=true;
     const url=new URL(location.href);
