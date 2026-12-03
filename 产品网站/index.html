@@ -10339,6 +10339,15 @@ const workflowApp = (() => {
   }
   async function generateTextStage(flow,node,prompt,generate){
     if(node.type==='add-code')return CodeFiles.generateStep(node,prompt,generate);
+    if(['brief','script','board'].includes(node.filmStage)){
+      const length=node.filmStage==='board'?'每个镜头只写一行，说明景别、动作和运镜。':'用三句短句写出画面、动作和镜头要求。';
+      const compact=prompt+'\n\n'+length+' 直接给本步可用于制作的内容，省略引言和解释。';
+      try{return await generate(compact,4096)}
+      catch(error){
+        if(!error.message.includes('长度限制'))throw error;
+        return generate(compact+' 本次进一步压缩，每句控制在二十字以内。',8192);
+      }
+    }
     if(node.type!=='add-verify'||!outcomeInputs(flow,node).some(n=>n.type==='add-code'&&CodeFiles.extract(n.output).length))return generate(prompt);
     const brief='只给出启动命令、一个输入及预期输出、待实测事项。控制在三行内，不重复源码；没有执行工具时将测试标为待运行。';
     try{return await generate(prompt+'\n\n'+brief)}
@@ -10460,7 +10469,7 @@ const workflowApp = (() => {
     const runGraph=graph;runGraph.requestRevision=chatRequestRevisions.get(runGraph.chatId)||0;
     activeRuns.add(runGraph.chatId);node.status='running';refreshDuringRun(runGraph);
     try{
-      const generate=value=>getRealAPIResponse(value,node.type==='add-code'?4096:1200,runGraph.chatId,{includeConversation:false,config,group:'workflow',snapshot:workflowRequestPlan(runGraph,value)});
+      const generate=(value,budget=node.type==='add-code'?4096:1200)=>getRealAPIResponse(value,budget,runGraph.chatId,{includeConversation:false,config,group:'workflow',snapshot:workflowRequestPlan(runGraph,value)});
       const sourceProject=node.type==='final'&&CodeFiles.assemble(outcomeInputs(runGraph,node),demo);
       const response=sourceProject|| (node.copyStage?await CopyWorkflow.response(runGraph,node,demo,generate,literatureRequests):node.paperStage?await paperResponse(runGraph,node,demo,generate):demo?demoWorkflowResponse(runGraph,node):await generateTextStage(runGraph,node,prompt,generate));
       if(!chatRequestIsValid(runGraph.chatId,runGraph.requestRevision))return false;
@@ -10609,7 +10618,7 @@ const workflowApp = (() => {
         const prompt=makePromptFor(runGraph,live.id);
         if(!prompt)throw new Error('「'+live.title+'」缺少上游产出');
         if(demo)await ProductIntegrity.demoWait(runGraph.chatId);
-        const generate=value=>getRealAPIResponse(value,live.type==='add-code'?4096:live.type==='final'?2400:1200,runGraph.chatId,{includeConversation:false,config:requestConfig,group:'workflow',snapshot:workflowRequestPlan(runGraph,value)});
+        const generate=(value,budget=live.type==='add-code'?4096:live.type==='final'?2400:1200)=>getRealAPIResponse(value,budget,runGraph.chatId,{includeConversation:false,config:requestConfig,group:'workflow',snapshot:workflowRequestPlan(runGraph,value)});
         const film=live.type==='final'&&runGraph.nodes.find(n=>n.filmStage==='assembly');
         const sourceProject=live.type==='final'&&!film&&CodeFiles.assemble(outcomeInputs(runGraph,live),demo);
         const response=sourceProject|| (film?'## '+(demo?'短片体验成片':'短片成片')+'\n\n'+film.output+'\n\n在成果的“交付文件”中可直接播放、下载视频，或打开镜头节点更换片段并重新合成。':live.copyStage?await CopyWorkflow.response(runGraph,live,demo,generate,literatureRequests):live.paperStage?await paperResponse(runGraph,live,demo,generate):demo?demoWorkflowResponse(runGraph,live):await generateTextStage(runGraph,live,prompt,generate));
