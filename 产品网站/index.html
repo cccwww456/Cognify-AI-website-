@@ -10843,6 +10843,20 @@ const workflowApp = (() => {
     box.append(heading,reason);
     const action=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;box.append(b)};
     if(step)action('查看此步骤',()=>{navigateToSection('canvas',true);focusStep(step.id)});
+    if(step?.filmStage==='clip'&&/(额度不足|余额不足|insufficient[_ ]quota|insufficient (balance|credits))/i.test(state.message)){
+      reason.textContent='视频服务商提示额度不足。已生成的关键帧仍在画布里。恢复额度后可从本镜头重试，也可以先下载由当前关键帧制作的动态预览。';
+      const owner=graph;
+      action('下载本镜头关键帧预览',async event=>{
+        const btn=event.currentTarget;
+        btn.disabled=true;btn.textContent='正在制作预览…';
+        try{
+          const {file}=await VideoAssembly.keyframePreview(owner,step);
+          const url=URL.createObjectURL(file),link=document.createElement('a');
+          link.href=url;link.download=file.name;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+        }catch(error){showToast(error.message)}
+        finally{btn.disabled=false;btn.textContent='下载本镜头关键帧预览'}
+      });
+    }
     const pending=step?.filmImagePending;
     if(pending&&/^https:\/\//i.test(pending.url)){
       const link=document.createElement('a');link.href=pending.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='打开供应商原图';box.append(link);
@@ -13945,6 +13959,16 @@ window.VideoAssembly=(()=>{
     const {ref,image}=await frameAsset(flow,node),c=canvas(640,360);paint(c,image,1+0.14*((node.shot-1)%4));
     return {data:c.toDataURL('image/png'),parent:ref.id};
   }
+  async function keyframePreview(flow,node,signal=new AbortController().signal){
+    mime();
+    const {ref,image}=await frameAsset(flow,node),c=canvas(640,360);paint(c,image);
+    for(let attempt=0;attempt<2;attempt++){
+      try{const file=await record(c,null,async()=>{
+        for(let i=0;i<30;i++){signal.throwIfAborted();paint(c,image,1+0.09*i/29);await new Promise(r=>setTimeout(r,40))}
+      },signal,'关键帧动态预览-镜头'+node.shot);return {file,ref}}
+      catch(error){if(attempt||!error.message.includes('未能编码出视频帧'))throw error}
+    }
+  }
   async function create(flow,node){
     const controller=new AbortController(),signal=controller.signal;
     if(running.has(flow.chatId))throw Error('此对话正在制作视频');
@@ -13953,15 +13977,8 @@ window.VideoAssembly=(()=>{
     try{
       let file,provenance,sourceIds;
       if(node.filmStage==='clip'){
-        mime();
-        const {ref,image}=await frameAsset(flow,node),c=canvas(640,360);paint(c,image);
-        for(let attempt=0;attempt<2;attempt++){
-          try{file=await record(c,null,async()=>{
-            for(let i=0;i<30;i++){signal.throwIfAborted();paint(c,image,1+0.09*i/29);await new Promise(r=>setTimeout(r,40))}
-          },signal,'体验镜头-'+node.shot);break}
-          catch(error){if(attempt||!error.message.includes('未能编码出视频帧'))throw error}
-        }
-        sourceIds=[ref.id];provenance='demo';
+        const preview=await keyframePreview(flow,node,signal);file=preview.file;
+        sourceIds=[preview.ref.id];provenance='demo';
       }else{
         const inputs=clips(flow,node);if(!inputs.length)throw Error('请连接至少一个已选用的视频片段');
         sourceIds=inputs.map(o=>o.asset.id);provenance=inputs.every(o=>o.asset.origin==='demo')?'demo':'local';
@@ -14170,7 +14187,7 @@ window.VideoAssembly=(()=>{
     if(/(?:不要|别|如何|怎么|为什么|教程|提示词|脚本写作)/.test(text))return false;
     return /(?:制作|生成|拍摄|合成|做成|剪成|做|拍)(?:[^。！？，\n]{0,65})(?:视频|短片|电影|宣传片|短剧|微电影|动画)(?:$|[，。！？、\s]|并|需要|用于|来展示)/.test(text);
   }
-  return {clips,create,still,generate,importOriginal,shotPrompt,intent,stop:chatId=>running.get(chatId)?.abort()};
+  return {clips,create,still,keyframePreview,generate,importOriginal,shotPrompt,intent,stop:chatId=>running.get(chatId)?.abort()};
 })();
 window.MediaService=(()=>{
  const configs={video:{url:'https://api.dev.runwayml.com',key:''},model:{url:'https://api.meshy.ai',key:''}};
